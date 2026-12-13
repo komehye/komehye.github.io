@@ -138,6 +138,12 @@ header p{opacity:.9;text-shadow:0 1px 8px rgba(255,255,230,.6)}
 .mph a{opacity:.92}
 .mph button{background:rgba(255,255,255,.24);color:#fff}
 .mph button:hover{background:rgba(255,255,255,.4)}
+.pg{display:flex;justify-content:center;align-items:center;gap:6px;margin:14px 0 4px;flex-wrap:wrap}
+.pgb{min-width:32px;height:32px;border:0;border-radius:99px;background:var(--soft);color:var(--ink);cursor:pointer;padding:0 10px}
+.pgb:hover:not(:disabled):not(.on){background:var(--lilac)}
+.pgb.on{background:var(--plum);color:#fff;cursor:default}
+.pgb:disabled{opacity:.35;cursor:default}
+.pgd{opacity:.6;padding:0 2px}
 </style>
 </head>
 <body>
@@ -191,15 +197,16 @@ async function ytList(cat){
   tok=j.nextPageToken;if(!tok)break}
  store.set(key,{t:Date.now(),items});return items}
 V.work=()=>{
- const cats=CFG.categories||[];let cur=0;
+ const cats=CFG.categories||[];let cur=0,pp=1;
  const draw=async()=>{
-  c.innerHTML=`<h2>Portfolio</h2><div class="tabs" role="tablist">${cats.map((k,i)=>`<button role="tab" aria-selected="${i===cur}" data-i="${i}">${esc(k.name)}</button>`).join('')}</div><div id="pw"></div>`;
-  c.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{cur=+b.dataset.i;draw()});
+  c.innerHTML=`<h2>Portfolio</h2><div class="tabs" role="tablist">${cats.map((k,i)=>`<button role="tab" aria-selected="${i===cur}" data-i="${i}">${esc(k.name)}</button>`).join('')}</div><div id="pw"></div><div id="ppg"></div>`;
+  c.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{cur=+b.dataset.i;pp=1;draw()});
   const box=$('#pw'),k=cats[cur];
   if(!k||(!k.videos&&(!k.playlist||!CFG.youtubeKey||CFG.youtubeKey.startsWith('PASTE')))){box.innerHTML='<p class="small">The portfolio is being set up. Please check back soon.</p>';return}
   box.innerHTML='<p class="small">Loading…</p>';
   try{const it=await ytList(k);
-   box.innerHTML=it.length?`<div class="grid">${it.map(v=>`<a class="card" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><img class="vt" loading="lazy" src="https://i.ytimg.com/vi/${esc(v.id)}/hqdefault.jpg" alt=""><div><b>${esc(v.t)}</b>${v.r?`<p class="role">${esc(v.r)}</p>`:''}</div></a>`).join('')}</div>`:'<p class="small">Nothing here yet.</p>'}
+   if(!it.length){box.innerHTML='<p class="small">Nothing here yet.</p>';return}
+   const per=9,paint=()=>{const pages=Math.ceil(it.length/per);pp=Math.min(Math.max(1,pp),pages);box.innerHTML=`<div class="grid">${it.slice((pp-1)*per,pp*per).map(v=>`<a class="card" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><img class="vt" loading="lazy" src="https://i.ytimg.com/vi/${esc(v.id)}/hqdefault.jpg" alt=""><div><b>${esc(v.t)}</b>${v.r?`<p class="role">${esc(v.r)}</p>`:''}</div></a>`).join('')}</div>`;pager($('#ppg'),it.length,per,pp,np=>{pp=np;paint()})};paint()}
   catch(e){box.innerHTML='<p class="small">Could not load the videos right now. Please try again later.</p>'}};
  draw()};
 /* puzzle */
@@ -252,6 +259,24 @@ const by=r=>`<span class="small">by ${esc(r.author_name)} · ${when(r.created_at
 const delBtn=(r)=>mine(r)?`<button class="btn alt" data-d="${r.id}">Delete</button>`:'';
 const wireDel=(box,table,load)=>box.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(await del(table,b.dataset.d))load()});
 
+/* pagination */
+function pager(host,total,per,page,go){
+ if(!host)return;host.innerHTML='';host.className='pg';
+ const pages=Math.ceil(total/per);if(pages<=1)return;
+ const mk=(label,p,on,dis,aria)=>{const b=document.createElement('button');b.type='button';b.className='pgb'+(on?' on':'');b.textContent=label;if(aria)b.setAttribute('aria-label',aria);if(on)b.setAttribute('aria-current','page');if(dis)b.disabled=true;else if(!on)b.onclick=()=>{go(p);const bx=host.closest('.box');if(bx)bx.scrollTop=0};return b};
+ host.appendChild(mk('‹',page-1,false,page===1,'Previous page'));
+ const nums=[];const add=n=>{if(!nums.includes(n))nums.push(n)};
+ add(1);for(let i=page-1;i<=page+1;i++)if(i>1&&i<pages)add(i);add(pages);
+ nums.sort((a,b)=>a-b);let prev=0;
+ nums.forEach(n=>{if(n-prev>1){const s=document.createElement('span');s.className='pgd';s.textContent='…';host.appendChild(s)}host.appendChild(mk(String(n),n,n===page,false,'Page '+n));prev=n});
+ host.appendChild(mk('›',page+1,false,page===pages,'Next page'))}
+function rowsPaged(table,box,mod,per,getPage,setPage,pgHost,render,empty){
+ return rows(table,box,mod,data=>{
+  if(!data.length){if(pgHost)pgHost.innerHTML='';return}
+  const draw=()=>{const pages=Math.max(1,Math.ceil(data.length/per));const p=Math.min(Math.max(1,getPage()),pages);setPage(p);
+   box.innerHTML='';render(data.slice((p-1)*per,p*per));pager(pgHost,data.length,per,p,np=>{setPage(np);draw()})};
+  draw()},empty).then(ok=>{if(!ok&&pgHost)pgHost.innerHTML='';return ok})}
+
 /* books and movies */
 const STAR5='★★★★★';
 const starsHTML=(v,edit,cls,attrs)=>{v=+v||0;return `<span class="rate${edit?' ed':''}${cls?' '+cls:''}"${edit?` tabindex="0" role="slider" aria-label="Rating" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${v}"`:''} data-v="${v}" ${attrs||''}><span class="rw"><span class="rb">${STAR5}</span><span class="rf" style="width:${v*20}%">${STAR5}</span></span><span class="rv">${v?v.toFixed(1):'–'}</span></span>`};
@@ -268,12 +293,12 @@ function wireRate(el,onCommit){
  el.addEventListener('keydown',e=>{if(el.classList.contains('off'))return;let v=+el.dataset.v||0;if(e.key==='ArrowRight'||e.key==='ArrowUp')v+=.5;else if(e.key==='ArrowLeft'||e.key==='ArrowDown')v-=.5;else return;e.preventDefault();set(v<.5?0:v);onCommit&&onCommit(+el.dataset.v)})}
 /* Status values: 'reading' = Reading (books) or Watching (movies); 'done' = Finished or Watched. */
 V.books=()=>{
- let tab='book';
+ let tab='book',pg=1;
  const shell=()=>{
   const isB=tab==='book';
-  c.innerHTML=`<h2>Bookshelf</h2><div class="tabs" role="tablist">${[['book','Books'],['movie','Movies']].map(t=>`<button role="tab" aria-selected="${t[0]===tab}" data-t="${t[0]}">${t[1]}</button>`).join('')}<input id="nm" placeholder="Your name" maxlength="30" value="${esc(nick())}" style="margin-left:auto;width:140px" aria-label="Your name"></div><div id="bl"></div>
+  c.innerHTML=`<h2>Bookshelf</h2><div class="tabs" role="tablist">${[['book','Books'],['movie','Movies']].map(t=>`<button role="tab" aria-selected="${t[0]===tab}" data-t="${t[0]}">${t[1]}</button>`).join('')}<input id="nm" placeholder="Your name" maxlength="30" value="${esc(nick())}" style="margin-left:auto;width:140px" aria-label="Your name"></div><div id="bl"></div><div id="bpg"></div>
   <form class="bf" id="f" onsubmit="return false"><input id="t" maxlength="200" placeholder="${isB?'Book title':'Movie title'}"><input id="a" maxlength="120" placeholder="${isB?'Author':'Director'}"><select id="st" aria-label="Status"><option value="reading">${isB?'Reading':'Watching'}</option><option value="done">${isB?'Finished':'Watched'}</option></select>${starsHTML(0,true,'fm off','id="s" title="Set the status to '+(isB?'Finished':'Watched')+' to rate"')}<input id="r" maxlength="500" placeholder="One-line review"><button class="btn" id="add" type="button">Add</button></form>`;
-  c.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;shell()});
+  c.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;pg=1;shell()});
   const rf=$('#s'),stSel=$('#st');wireRate(rf);
   const sync=()=>rf.classList.toggle('off',stSel.value==='reading');stSel.onchange=sync;sync();
   $('#add').onclick=async()=>{
@@ -283,11 +308,11 @@ V.books=()=>{
    if(rec.status==='reading'){if(isB)rec.progress=0}else{const v=+rf.dataset.v;rec.rating=v||null;rec.review=$('#r').value.trim()}
    const {error}=await sb.from('books').insert(rec);
    if(error){$('#bl').insertAdjacentHTML('afterbegin','<p class="small">Could not save. Please try again.</p>');return}
-   shell()};
+   pg=1;shell()};
   load()};
  const load=()=>{
   const isB=tab==='book',box=$('#bl');
-  rows('books',box,q=>q.eq('kind',tab),data=>{
+  rowsPaged('books',box,q=>q.eq('kind',tab),5,()=>pg,p=>{pg=p},$('#bpg'),data=>{
    box.insertAdjacentHTML('beforeend',data.map(r=>{
     const can=mine(r),rd=r.status==='reading';
     const prog=isB?`<div class="bar"><div style="width:${r.progress||0}%"></div></div><div class="row">${can?`<input type="range" min="0" max="100" value="${r.progress||0}" data-id="${r.id}" class="pr">`:''}<span class="small">${r.progress||0}% · Reading</span>${can?`<button class="btn alt" data-fin="${r.id}">Finished</button>`:''}</div>`:`<div class="row"><span class="small">Watching</span>${can?`<button class="btn alt" data-fin="${r.id}">Watched</button>`:''}</div>`;
@@ -303,22 +328,24 @@ V.books=()=>{
 
 /* guestbook */
 V.guest=()=>{
- c.innerHTML=`<h2>Guestbook</h2><div class="row gr"><input id="gn" placeholder="Name" maxlength="30" style="width:120px" value="${esc(nick())}"><input id="gm" placeholder="Leave a message" maxlength="300" style="flex:1;min-width:160px"><button class="btn" id="gs">Post</button></div><div id="gl"></div>`;
- const load=()=>{const box=$('#gl');rows('guestbook',box,null,data=>{
+ let gp=1;
+ c.innerHTML=`<h2>Guestbook</h2><div class="row gr"><input id="gn" placeholder="Name" maxlength="30" style="width:120px" value="${esc(nick())}"><input id="gm" placeholder="Leave a message" maxlength="300" style="flex:1;min-width:160px"><button class="btn" id="gs">Post</button></div><div id="gl"></div><div id="gpg"></div>`;
+ const load=()=>{const box=$('#gl');rowsPaged('guestbook',box,null,10,()=>gp,p=>{gp=p},$('#gpg'),data=>{
   box.insertAdjacentHTML('beforeend',data.map(r=>`<div class="item"><b>${esc(r.author_name)}</b> <span class="small">${when(r.created_at)}</span> ${delBtn(r)}<p class="pre">${esc(r.message)}</p></div>`).join(''));wireDel(box,'guestbook',load)},'Be the first to sign the guestbook.')};
  $('#gs').onclick=async()=>{const m=$('#gm').value.trim();if(!m)return;const n=nameOk($('#gn'));if(!n)return;await ready;if(!sb)return;
   const {error}=await sb.from('guestbook').insert({author_name:n,message:m});
-  if(error){$('#gm').placeholder='Could not post. Please try again.';return}$('#gm').value='';load()};
+  if(error){$('#gm').placeholder='Could not post. Please try again.';return}$('#gm').value='';gp=1;load()};
  load()};
 
 /* recipe book */
 V.recipe=()=>{
- c.innerHTML=`<h2>Recipe Book</h2><div class="item"><div class="row" style="margin-top:0"><input id="rt" placeholder="Dish name" maxlength="200" style="flex:1;min-width:140px"><input id="rn" placeholder="Your name" maxlength="30" style="width:140px" value="${esc(nick())}"></div><textarea id="ri" rows="3" maxlength="2000" placeholder="Ingredients" style="width:100%;margin-top:6px"></textarea><textarea id="rb" rows="5" maxlength="5000" placeholder="Method and notes" style="width:100%;margin-top:6px"></textarea><button class="btn" id="rs" style="margin-top:6px">Post recipe</button></div><div id="rl"></div>`;
- const load=()=>{const box=$('#rl');rows('recipes',box,null,data=>{
+ let rp=1;
+ c.innerHTML=`<h2>Recipe Book</h2><div class="item"><div class="row" style="margin-top:0"><input id="rt" placeholder="Dish name" maxlength="200" style="flex:1;min-width:140px"><input id="rn" placeholder="Your name" maxlength="30" style="width:140px" value="${esc(nick())}"></div><textarea id="ri" rows="3" maxlength="2000" placeholder="Ingredients" style="width:100%;margin-top:6px"></textarea><textarea id="rb" rows="5" maxlength="5000" placeholder="Method and notes" style="width:100%;margin-top:6px"></textarea><button class="btn" id="rs" style="margin-top:6px">Post recipe</button></div><div id="rl"></div><div id="rpg"></div>`;
+ const load=()=>{const box=$('#rl');rowsPaged('recipes',box,null,3,()=>rp,p=>{rp=p},$('#rpg'),data=>{
   box.insertAdjacentHTML('beforeend',data.map(r=>`<details class="item"><summary>${esc(r.title)} ${by(r)}</summary>${r.ingredients?`<p class="pre"><b>Ingredients</b>\n${esc(r.ingredients)}</p>`:''}${r.method?`<p class="pre rsec"><b>Method and notes</b>\n${esc(r.method)}</p>`:''}${delBtn(r)}</details>`).join(''));wireDel(box,'recipes',load)},'No recipes yet.')};
  $('#rs').onclick=async()=>{const t=$('#rt').value.trim();if(!t){$('#rt').focus();return}const n=nameOk($('#rn'));if(!n)return;await ready;if(!sb)return;
   const {error}=await sb.from('recipes').insert({title:t,ingredients:$('#ri').value.trim(),method:$('#rb').value.trim(),author_name:n});
-  if(error)return;['#rt','#ri','#rb'].forEach(s=>$(s).value='');load()};
+  if(error)return;['#rt','#ri','#rb'].forEach(s=>$(s).value='');rp=1;load()};
  load()};
 
 /* photo album (admin uploads, everyone views) */
