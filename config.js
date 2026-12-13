@@ -22,7 +22,8 @@ window.SITE_CONFIG={
     {re:/종말의\s*사과나무/,          role:'Edit & Color'},
     {re:/Azikazin|Mouse Potato/i,   role:'Space & Event Planner'},
     {re:/Spirit Chaebol/i,          role:'Art Crew'},
-    {re:/\bLOST\b/i,                role:'Assistant Director'}
+    {re:/\bLOST\b/i,                role:'Assistant Director'},
+    {re:/엄태정/,                    role:'Edit'}
   ],
 
   /* Your role per video. Two ways (this list wins if both exist):
