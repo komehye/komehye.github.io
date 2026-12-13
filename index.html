@@ -88,7 +88,7 @@ header p{opacity:.9;text-shadow:0 1px 8px rgba(255,255,230,.6)}
 .ft.on{display:block}
 .ft.on a{opacity:1;font-weight:700}
 /* Book and movie form: identical column widths in both tabs, every control the same height as the Add pill */
-.bf{display:grid;grid-template-columns:150px 110px 100px 84px minmax(0,1fr) 60px;gap:8px;align-items:center;margin:10px 0 0}
+.bf{display:grid;grid-template-columns:150px 110px 100px 134px minmax(0,1fr) 60px;gap:8px;align-items:center;margin:10px 0 0}
 .bf input,.bf select{min-width:0;width:100%}
 #f input,#f select,#f .btn,#gn,#gm,#gs,#rt,#rn,#rs,#pc,#pu,#ae,#ap,#si,#nm{height:32px}
 #f input,#f select,#gn,#gm,#rt,#rn,#pc,#ae,#ap,#nm{padding:0 12px}
@@ -109,6 +109,21 @@ header p{opacity:.9;text-shadow:0 1px 8px rgba(255,255,230,.6)}
  #f input,#f select{padding:0 8px}
  #gn{width:78px!important}
  #gs{padding:0 14px}
+}
+.rate{display:inline-flex;align-items:center;gap:6px;user-select:none;-webkit-user-select:none}
+.rate .rw{position:relative;display:inline-block;line-height:1;white-space:nowrap}
+.rate .rb,.rate .rf{font-size:16px!important;letter-spacing:1px;line-height:1;white-space:nowrap}
+.rate .rb{color:var(--line)}
+.rate .rf{position:absolute;left:0;top:0;overflow:hidden;color:var(--moss)}
+.rate .rv{font-size:var(--fs-sub)!important;min-width:22px}
+.rate.ed{cursor:pointer;touch-action:none}
+.rate.ed:focus-visible{outline:2px solid var(--plum);outline-offset:3px;border-radius:6px}
+.rate.off{opacity:.4;pointer-events:none}
+.rate.fm{width:100%;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);justify-content:center;box-sizing:border-box}
+@media (max-width:820px){
+ .bf{grid-template-columns:minmax(0,1.5fr) minmax(0,1.1fr) 80px 82px}
+ .rate.fm{padding:0 4px;gap:0}.rate.fm .rv{display:none}
+ .rate.fm .rb,.rate.fm .rf{font-size:13px!important;letter-spacing:.5px}
 }
 </style>
 </head>
@@ -224,37 +239,51 @@ const delBtn=(r)=>mine(r)?`<button class="btn alt" data-d="${r.id}">Delete</butt
 const wireDel=(box,table,load)=>box.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(await del(table,b.dataset.d))load()});
 
 /* books and movies */
-const RATES=[5,4.5,4,3.5,3,2.5,2,1.5,1,.5];
-const rateOpts=v=>'<option value="0"'+(+v===0?' selected':'')+'>Not rated</option>'+RATES.map(n=>'<option value="'+n+'"'+(+v===n?' selected':'')+'>★ '+n.toFixed(1)+'</option>').join('');
+const STAR5='★★★★★';
+const starsHTML=(v,edit,cls,attrs)=>{v=+v||0;return `<span class="rate${edit?' ed':''}${cls?' '+cls:''}"${edit?` tabindex="0" role="slider" aria-label="Rating" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${v}"`:''} data-v="${v}" ${attrs||''}><span class="rw"><span class="rb">${STAR5}</span><span class="rf" style="width:${v*20}%">${STAR5}</span></span><span class="rv">${v?v.toFixed(1):'–'}</span></span>`};
+/* Drag across the five stars to fill them (half-star steps). Arrow keys work too. */
+function wireRate(el,onCommit){
+ const rw=el.querySelector('.rw'),fill=el.querySelector('.rf'),val=el.querySelector('.rv');
+ const set=v=>{v=Math.max(0,Math.min(5,v));el.dataset.v=v;fill.style.width=(v*20)+'%';val.textContent=v?v.toFixed(1):'–';el.setAttribute('aria-valuenow',v)};
+ const fromX=x=>{const r=rw.getBoundingClientRect();if(!r.width)return +el.dataset.v||0;if(x<r.left-10)return 0;const f=Math.min(1,Math.max(0,(x-r.left)/r.width));return Math.max(.5,Math.ceil(f*10)/2)};
+ let drag=false;
+ el.addEventListener('pointerdown',e=>{if(el.classList.contains('off'))return;drag=true;try{el.setPointerCapture(e.pointerId)}catch(_){}set(fromX(e.clientX));e.preventDefault()});
+ el.addEventListener('pointermove',e=>{if(drag)set(fromX(e.clientX))});
+ const end=()=>{if(!drag)return;drag=false;onCommit&&onCommit(+el.dataset.v)};
+ el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+ el.addEventListener('keydown',e=>{if(el.classList.contains('off'))return;let v=+el.dataset.v||0;if(e.key==='ArrowRight'||e.key==='ArrowUp')v+=.5;else if(e.key==='ArrowLeft'||e.key==='ArrowDown')v-=.5;else return;e.preventDefault();set(v<.5?0:v);onCommit&&onCommit(+el.dataset.v)})}
+/* Status values: 'reading' = Reading (books) or Watching (movies); 'done' = Finished or Watched. */
 V.books=()=>{
  let tab='book';
  const shell=()=>{
   const isB=tab==='book';
   c.innerHTML=`<h2>Bookshelf</h2><div class="tabs" role="tablist">${[['book','Books'],['movie','Movies']].map(t=>`<button role="tab" aria-selected="${t[0]===tab}" data-t="${t[0]}">${t[1]}</button>`).join('')}<input id="nm" placeholder="Your name" maxlength="30" value="${esc(nick())}" style="margin-left:auto;width:140px" aria-label="Your name"></div><div id="bl"></div>
-  <form class="bf" id="f" onsubmit="return false"><input id="t" maxlength="200" placeholder="${isB?'Book title':'Movie title'}"><input id="a" maxlength="120" placeholder="${isB?'Author':'Director'}">${isB?'<select id="st" aria-label="Status"><option value="reading">Reading</option><option value="done">Finished</option></select>':'<span></span>'}<select id="s" aria-label="Rating">${RATES.map(n=>`<option value="${n}">★ ${n.toFixed(1)}</option>`).join('')}</select><input id="r" maxlength="500" placeholder="One-line review"><button class="btn" id="add" type="button">Add</button></form>`;
+  <form class="bf" id="f" onsubmit="return false"><input id="t" maxlength="200" placeholder="${isB?'Book title':'Movie title'}"><input id="a" maxlength="120" placeholder="${isB?'Author':'Director'}"><select id="st" aria-label="Status"><option value="reading">${isB?'Reading':'Watching'}</option><option value="done">${isB?'Finished':'Watched'}</option></select>${starsHTML(0,true,'fm off','id="s" title="Set the status to '+(isB?'Finished':'Watched')+' to rate"')}<input id="r" maxlength="500" placeholder="One-line review"><button class="btn" id="add" type="button">Add</button></form>`;
   c.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;shell()});
+  const rf=$('#s'),stSel=$('#st');wireRate(rf);
+  const sync=()=>rf.classList.toggle('off',stSel.value==='reading');stSel.onchange=sync;sync();
   $('#add').onclick=async()=>{
    const t=$('#t').value.trim();if(!t){$('#t').focus();return}const n=nameOk($('#nm'));if(!n)return;
    await ready;if(!sb)return;
-   const rec={kind:tab,title:t,creator:$('#a').value.trim(),author_name:n};
-   if(isB)rec.status=$('#st').value;
-   if(isB&&rec.status==='reading')rec.progress=0;else{rec.rating=+$('#s').value;rec.review=$('#r').value.trim()}
+   const rec={kind:tab,title:t,creator:$('#a').value.trim(),author_name:n,status:stSel.value};
+   if(rec.status==='reading'){if(isB)rec.progress=0}else{const v=+rf.dataset.v;rec.rating=v||null;rec.review=$('#r').value.trim()}
    const {error}=await sb.from('books').insert(rec);
    if(error){$('#bl').insertAdjacentHTML('afterbegin','<p class="small">Could not save. Please try again.</p>');return}
-   $('#t').value='';$('#a').value='';$('#r').value='';load()};
+   shell()};
   load()};
  const load=()=>{
   const isB=tab==='book',box=$('#bl');
   rows('books',box,q=>q.eq('kind',tab),data=>{
    box.insertAdjacentHTML('beforeend',data.map(r=>{
-    const can=mine(r),rd=isB&&r.status==='reading';
-    const rating=can?`<select class="rs" data-id="${r.id}" aria-label="Rating">${rateOpts(r.rating||0)}</select>`:`<span class="small">${r.rating?'★ '+Number(r.rating).toFixed(1):'Not rated'}</span>`;
-    return `<div class="item"><b>${esc(r.title)}</b> <span class="small">${r.creator?esc(r.creator)+' · ':''}by ${esc(r.author_name)}</span>${rd?`<div class="bar"><div style="width:${r.progress||0}%"></div></div><div class="row">${can?`<input type="range" min="0" max="100" value="${r.progress||0}" data-id="${r.id}" class="pr">`:''}<span class="small">${r.progress||0}% · Reading</span>${can?`<button class="btn alt" data-fin="${r.id}">Finished</button>`:''}</div>`:`<div class="row" style="margin:6px 0 0">${rating}</div>${r.review?`<p style="margin:4px 0">${esc(r.review)}</p>`:''}`}${can?`<div class="row"><button class="btn alt" data-d="${r.id}">Delete</button></div>`:''}</div>`}).join(''));
+    const can=mine(r),rd=r.status==='reading';
+    const prog=isB?`<div class="bar"><div style="width:${r.progress||0}%"></div></div><div class="row">${can?`<input type="range" min="0" max="100" value="${r.progress||0}" data-id="${r.id}" class="pr">`:''}<span class="small">${r.progress||0}% · Reading</span>${can?`<button class="btn alt" data-fin="${r.id}">Finished</button>`:''}</div>`:`<div class="row"><span class="small">Watching</span>${can?`<button class="btn alt" data-fin="${r.id}">Watched</button>`:''}</div>`;
+    const done=`<div class="row" style="margin:6px 0 0">${starsHTML(r.rating,can,'',`data-id="${r.id}"`)}</div>${r.review?`<p style="margin:4px 0">${esc(r.review)}</p>`:''}`;
+    return `<div class="item"><b>${esc(r.title)}</b> <span class="small">${r.creator?esc(r.creator)+' · ':''}by ${esc(r.author_name)}</span>${rd?prog:done}${can?`<div class="row"><button class="btn alt" data-d="${r.id}">Delete</button></div>`:''}</div>`}).join(''));
    const upd=async(id,patch)=>{await sb.from('books').update(patch).eq('id',id);load()};
    wireDel(box,'books',load);
    box.querySelectorAll('.pr').forEach(r=>r.onchange=()=>upd(r.dataset.id,{progress:+r.value}));
    box.querySelectorAll('[data-fin]').forEach(b=>b.onclick=()=>upd(b.dataset.fin,{status:'done',rating:0}));
-   box.querySelectorAll('.rs').forEach(s=>s.onchange=()=>upd(s.dataset.id,{rating:+s.value}));
+   box.querySelectorAll('.rate.ed').forEach(el=>wireRate(el,v=>upd(el.dataset.id,{rating:v||null})));
   },isB?'No books yet. Add the first one.':'No movies yet. Add the first one.')};
  shell()};
 
