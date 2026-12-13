@@ -125,6 +125,7 @@ header p{opacity:.9;text-shadow:0 1px 8px rgba(255,255,230,.6)}
  .rate.fm{padding:0 4px;gap:0}.rate.fm .rv{display:none}
  .rate.fm .rb,.rate.fm .rf{font-size:13px!important;letter-spacing:.5px}
 }
+.rsec{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -301,7 +302,7 @@ V.guest=()=>{
 V.recipe=()=>{
  c.innerHTML=`<h2>Recipe Book</h2><div class="item"><div class="row" style="margin-top:0"><input id="rt" placeholder="Dish name" maxlength="200" style="flex:1;min-width:140px"><input id="rn" placeholder="Your name" maxlength="30" style="width:140px" value="${esc(nick())}"></div><textarea id="ri" rows="3" maxlength="2000" placeholder="Ingredients" style="width:100%;margin-top:6px"></textarea><textarea id="rb" rows="5" maxlength="5000" placeholder="Method and notes" style="width:100%;margin-top:6px"></textarea><button class="btn" id="rs" style="margin-top:6px">Post recipe</button></div><div id="rl"></div>`;
  const load=()=>{const box=$('#rl');rows('recipes',box,null,data=>{
-  box.insertAdjacentHTML('beforeend',data.map(r=>`<details class="item"><summary>${esc(r.title)} ${by(r)}</summary>${r.ingredients?`<p class="pre"><b>Ingredients</b>\n${esc(r.ingredients)}</p>`:''}<p class="pre">${esc(r.method||'')}</p>${delBtn(r)}</details>`).join(''));wireDel(box,'recipes',load)},'No recipes yet.')};
+  box.insertAdjacentHTML('beforeend',data.map(r=>`<details class="item"><summary>${esc(r.title)} ${by(r)}</summary>${r.ingredients?`<p class="pre"><b>Ingredients</b>\n${esc(r.ingredients)}</p>`:''}${r.method?`<p class="pre rsec"><b>Method and notes</b>\n${esc(r.method)}</p>`:''}${delBtn(r)}</details>`).join(''));wireDel(box,'recipes',load)},'No recipes yet.')};
  $('#rs').onclick=async()=>{const t=$('#rt').value.trim();if(!t){$('#rt').focus();return}const n=nameOk($('#rn'));if(!n)return;await ready;if(!sb)return;
   const {error}=await sb.from('recipes').insert({title:t,ingredients:$('#ri').value.trim(),method:$('#rb').value.trim(),author_name:n});
   if(error)return;['#rt','#ri','#rb'].forEach(s=>$(s).value='');load()};
