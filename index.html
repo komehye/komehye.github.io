@@ -330,7 +330,7 @@ V.books=()=>{
 V.guest=()=>{
  let gp=1;
  c.innerHTML=`<h2>Guestbook</h2><div class="row gr"><input id="gn" placeholder="Name" maxlength="30" style="width:120px" value="${esc(nick())}"><input id="gm" placeholder="Leave a message" maxlength="300" style="flex:1;min-width:160px"><button class="btn" id="gs">Post</button></div><div id="gl"></div><div id="gpg"></div>`;
- const load=()=>{const box=$('#gl');rowsPaged('guestbook',box,null,10,()=>gp,p=>{gp=p},$('#gpg'),data=>{
+ const load=()=>{const box=$('#gl');rowsPaged('guestbook',box,null,4,()=>gp,p=>{gp=p},$('#gpg'),data=>{
   box.insertAdjacentHTML('beforeend',data.map(r=>`<div class="item"><b>${esc(r.author_name)}</b> <span class="small">${when(r.created_at)}</span> ${delBtn(r)}<p class="pre">${esc(r.message)}</p></div>`).join(''));wireDel(box,'guestbook',load)},'Be the first to sign the guestbook.')};
  $('#gs').onclick=async()=>{const m=$('#gm').value.trim();if(!m)return;const n=nameOk($('#gn'));if(!n)return;await ready;if(!sb)return;
   const {error}=await sb.from('guestbook').insert({author_name:n,message:m});
